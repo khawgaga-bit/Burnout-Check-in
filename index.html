@@ -3031,6 +3031,113 @@
             }
             if (window.lucide) lucide.createIcons();
         };
+            </script>
+
+    <!-- ==================== EXPORT / IMPORT SYNC TOOL ==================== -->
+    <div id="sync-tool-wrapper" class="fixed bottom-4 left-4 z-50 font-sans">
+        <button type="button" onclick="toggleSyncModal()"
+            class="flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 shadow-lg shadow-purple-200 transition">
+            <span>🔄</span>
+            <span>ย้ายข้อมูลข้ามเครื่อง</span>
+        </button>
+
+        <div id="sync-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm items-center justify-center p-4 z-50">
+            <div class="bg-white w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl border border-purple-100 space-y-4 text-slate-800">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-800">🔄 ย้ายข้อมูลข้ามเครื่อง (7 วัน)</h3>
+                        <p class="text-[11px] text-slate-500">คัดลอกข้อมูลจากมือถือไปเปิดต่อในคอมพิวเตอร์ได้ทันที</p>
+                    </div>
+                    <button type="button" onclick="toggleSyncModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center font-bold">✕</button>
+                </div>
+
+                <!-- Export Section -->
+                <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+                    <span class="text-xs font-bold text-emerald-900 block">1. ส่งออกข้อมูล (กดในมือถือที่มีข้อมูล 7 วัน)</span>
+                    <button type="button" onclick="exportLocalData()"
+                        class="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 shadow-sm transition">
+                        📋 คัดลอกรหัสย้ายข้อมูล (Export)
+                    </button>
+                </div>
+
+                <!-- Import Section -->
+                <div class="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200/80 space-y-2">
+                    <span class="text-xs font-bold text-purple-900 block">2. นำเข้าข้อมูล (วางในคอมพิวเตอร์)</span>
+                    <textarea id="import-code-input" rows="3" placeholder="วางรหัสย้ายข้อมูลที่นี่..."
+                        class="w-full rounded-xl border border-purple-200 bg-white p-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-400 resize-none"></textarea>
+                    <button type="button" onclick="importLocalData()"
+                        class="w-full py-2.5 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 shadow-sm transition">
+                        📥 นำเข้าข้อมูลและโหลดหน้าใหม่ (Import)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleSyncModal() {
+            const modal = document.getElementById('sync-modal');
+            if (!modal) return;
+            modal.classList.toggle('hidden');
+            modal.classList.toggle('flex');
+        }
+
+        function exportLocalData() {
+            const allData = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.startsWith('student_burnout_')) {
+                    allData[key] = localStorage.getItem(key);
+                }
+            }
+            if (Object.keys(allData).length === 0) {
+                alert('ยังไม่มีข้อมูลที่บันทึกไว้ในเครื่องนี้ครับ');
+                return;
+            }
+            try {
+                const jsonStr = JSON.stringify(allData);
+                const encoded = btoa(unescape(encodeURIComponent(jsonStr)));
+                navigator.clipboard.writeText(encoded).then(() => {
+                    if (typeof showToast === 'function') {
+                        showToast('คัดลอกรหัสย้ายข้อมูลสำเร็จ! ส่งเข้าแชทไปวางในคอมได้เลย 📋');
+                    } else {
+                        alert('คัดลอกรหัสย้ายข้อมูลเรียบร้อยแล้ว!');
+                    }
+                }).catch(() => {
+                    const input = document.getElementById('import-code-input');
+                    input.value = encoded;
+                    input.select();
+                    alert('สร้างรหัสแล้ว กรุณากดคัดลอก (Copy) จากช่องข้อความด้านล่างครับ');
+                });
+            } catch (err) {
+                alert('เกิดข้อผิดพลาดในการสร้างรหัสย้ายข้อมูล');
+            }
+        }
+
+        function importLocalData() {
+            const input = document.getElementById('import-code-input');
+            const encoded = input ? input.value.trim() : '';
+            if (!encoded) {
+                alert('กรุณาวางรหัสย้ายข้อมูลก่อนกดนำเข้าครับ');
+                return;
+            }
+            try {
+                const jsonStr = decodeURIComponent(escape(atob(encoded)));
+                const allData = JSON.parse(jsonStr);
+                if (typeof allData !== 'object' || allData === null) throw new Error('Invalid format');
+
+                for (const key in allData) {
+                    if (Object.prototype.hasOwnProperty.call(allData, key)) {
+                        localStorage.setItem(key, allData[key]);
+                    }
+                }
+                alert('นำเข้าข้อมูลสำเร็จ! ระบบจะรีเฟรชหน้าเว็บเพื่อดึงข้อมูล 7 วันของคุณ');
+                location.reload();
+            } catch (err) {
+                alert('รหัสไม่ถูกต้อง หรือคัดลอกมาไม่ครบครับ กรุณาลองคัดลอกใหม่อีกครั้ง');
+            }
+        }
     </script>
 </body>
 </html>
+  
